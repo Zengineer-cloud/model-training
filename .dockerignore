@@ -1,0 +1,18 @@
+# Keep the build context small and never bake private data into an image.
+.git
+.venv
+venv
+data
+checkpoints
+runs
+out
+wandb
+__pycache__
+*.gguf
+*.bin
+*.pt
+*.safetensors
+.env
+.pytest_cache
+.mypy_cache
+.ruff_cache

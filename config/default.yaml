@@ -1,0 +1,34 @@
+# mtlab default configuration.
+#
+# This file is the single source of truth for defaults. Environment variables
+# (loaded from .env if present) OVERRIDE the values here -- see .env.example.
+# Keys mirror the Config dataclass in src/mtlab/common/config.py.
+
+# Where on-disk artifacts live, relative to the repo root. All three are
+# gitignored: they hold derived data, never source.
+data_dir: data               # raw + processed datasets (Track 1 .bin, Track 2 .jsonl)
+checkpoints_dir: checkpoints  # saved model weights / LoRA adapters
+runs_dir: runs                # training logs / tensorboard / wandb mirrors
+
+# Obsidian vault source for Track 2. The vault is NEVER committed; set the path
+# via OBSIDIAN_VAULT_PATH in .env. Leaving vault_path empty here means code that
+# needs it raises a clear "set OBSIDIAN_VAULT_PATH" error.
+obsidian:
+  vault_path: ""             # OVERRIDE via OBSIDIAN_VAULT_PATH
+  exclude_globs:             # notes/folders to skip when walking the vault
+    - ".obsidian/*"          # Obsidian app config
+    - ".trash/*"             # deleted notes
+    - "templates/*"          # note templates, not real content
+
+# Synthetic Q&A teacher: a LOCAL OpenAI-compatible endpoint (e.g. LM Studio on a
+# secondary box). These are OVERRIDDEN by QA_TEACHER_* env vars.
+qa:
+  base_url: "http://localhost:1234/v1"  # OVERRIDE via QA_TEACHER_BASE_URL
+  api_key: "lm-studio"                  # OVERRIDE via QA_TEACHER_API_KEY (local servers ignore it)
+  model: "local-model"                  # OVERRIDE via QA_TEACHER_MODEL
+  max_pairs_per_chunk: 3                # how many Q&A pairs to synthesize per note chunk
+
+# Track 2 (Unsloth QLoRA) base model + context length.
+track2:
+  base_model: "unsloth/Llama-3.2-3B-Instruct"  # lighter alt: "unsloth/Qwen3-1.7B"
+  max_seq_length: 2048

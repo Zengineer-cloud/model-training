@@ -1,0 +1,43 @@
+# Lightweight, CPU-only CI. We deliberately do NOT install torch, unsloth, or
+# bitsandbytes here -- those are GPU/Blackwell-specific and installed locally via
+# scripts/setup_wsl.sh. GPU training is never run in CI; this job only checks
+# that the pure-Python parts (common/, tests) lint, type-check, and import cleanly.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install base + dev deps (no torch / no unsloth)
+        run: |
+          python -m pip install --upgrade pip
+          # Base deps + the dev tooling group. Track 1/2 ML stacks are skipped.
+          pip install -e ".[dev]"
+
+      - name: Ruff
+        run: ruff check src/ tests/
+
+      - name: Black (check only)
+        run: black --check src/ tests/
+
+      - name: Mypy (common module only -- track code imports torch/unsloth)
+        run: mypy src/mtlab/common
+
+      - name: Pytest
+        run: pytest
+
+      - name: Compile-check all sources
+        run: python -m py_compile $(git ls-files 'src/**/*.py')

@@ -1,0 +1,48 @@
+# ============================================================================
+# PRIVACY: the Obsidian vault and ALL derived artifacts must never be committed.
+# Only code ships from this repo. See docs/DATA.md.
+# ============================================================================
+
+# --- The vault and anything derived from it -------------------------------
+vault/
+*.vault/
+data/
+datasets/
+data/**/*.jsonl
+*.jsonl
+
+# --- Training artifacts ----------------------------------------------------
+checkpoints/
+runs/
+out/
+wandb/
+*.bin
+*.pt
+*.gguf
+*.safetensors
+*.pkl
+
+# --- Secrets / local env ---------------------------------------------------
+.env
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- OS / editor -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

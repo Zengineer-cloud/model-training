@@ -1,0 +1,83 @@
+# Track 2 -- QLoRA hyperparameters for Llama-3.2-3B-Instruct on a 16 GB GPU.
+#
+# These mirror the dataclass defaults in train_qlora.py (SFT) and train_cpt.py
+# (CPT). The training scripts read the global config (config/default.yaml) for
+# the base model + max_seq_length and otherwise use their built-in defaults;
+# this file documents the full recipe in one place and is a handy place to fork
+# per-experiment variants. Override individual knobs on the CLI.
+
+model:
+  # Unsloth-prequantized 4-bit instruct model. ~3B params fits 16 GB easily.
+  base_model: unsloth/Llama-3.2-3B-Instruct
+  # 2048 is the sweet spot for 16 GB. Raising it costs VRAM quadratically-ish in
+  # attention; lower it FIRST if you OOM, before touching batch size.
+  max_seq_length: 2048
+  load_in_4bit: true
+  dtype: null            # null -> Unsloth auto-selects bf16 on Blackwell (sm_120)
+
+lora:
+  r: 16                  # rank: capacity of the adapter
+  alpha: 16              # scaling. Rule of thumb: alpha = r (or 2*r to push harder)
+  dropout: 0.0           # 0 is fastest and Unsloth-optimized
+  bias: none
+  use_gradient_checkpointing: unsloth   # trades compute for big VRAM savings
+  random_state: 3407
+  # SFT target modules (attention + MLP projections only):
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+# Supervised fine-tuning (train_qlora.py) -- teach assistant behavior.
+sft:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4         # effective batch size = 2 * 4 = 8
+  warmup_steps: 5
+  max_steps: 60                          # quick run; set -1 + epochs for full
+  num_train_epochs: 1
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  optim: adamw_8bit                      # 8-bit optimizer states -> less VRAM
+  bf16: true
+  seed: 3407
+  output_dir: checkpoints/track2/qlora-sft
+  dataset_path: data/track2/qa.jsonl
+
+# Continued pretraining (train_cpt.py) -- absorb style/knowledge from raw notes.
+# Adds embed_tokens + lm_head to target_modules and uses a gentler embedding LR.
+cpt:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  warmup_steps: 10
+  max_steps: 120
+  num_train_epochs: 1
+  learning_rate: 5.0e-5                   # LoRA adapters
+  embedding_learning_rate: 5.0e-6         # embeddings drift gently
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  optim: adamw_8bit
+  bf16: true
+  seed: 3407
+  output_dir: checkpoints/track2/cpt
+  dataset_path: data/track2/cpt.jsonl
+  extra_target_modules:                   # appended to the lora.target_modules
+    - embed_tokens
+    - lm_head
+
+# ----------------------------------------------------------------------------
+# Lighter alternative: Qwen3-1.7B.
+# Smaller + faster, great for fast iteration or the 3080 (10/12 GB) box. Swap the
+# `model.base_model` above for this block. Same LoRA/training knobs apply; you can
+# usually bump batch size to 4 at seq len 2048.
+#
+# model:
+#   base_model: unsloth/Qwen3-1.7B
+#   max_seq_length: 2048
+#   load_in_4bit: true
+#   dtype: null
+# ----------------------------------------------------------------------------

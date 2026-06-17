@@ -1,0 +1,17 @@
+# Normalize all text files to LF in the repository. Everything here runs in
+# WSL2 / Linux / Docker, so LF is the correct line ending end-to-end.
+* text=auto eol=lf
+
+# Shell scripts MUST be LF: CRLF breaks bash in WSL2 ("\r: command not found").
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+
+# Treat known binary/model artifacts as binary if they ever appear (they are
+# gitignored, but this prevents accidental EOL munging).
+*.bin       binary
+*.pt        binary
+*.gguf      binary
+*.safetensors binary
+*.pkl       binary

@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mtlab"
+version = "0.1.0"
+description = "Model-training lab: a tiny char-level GPT from scratch (nanoGPT) plus Unsloth QLoRA fine-tuning on a personal Obsidian vault."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "cleverfakealias" }]
+keywords = ["machine-learning", "nanogpt", "unsloth", "qlora", "fine-tuning"]
+
+# Base deps are intentionally tiny: just enough to load config and parse the
+# Obsidian vault. Heavy ML stacks live in the optional groups below.
+dependencies = [
+    "pyyaml",
+    "python-dotenv",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# Track 1 (nanoGPT, from scratch). NOTE: torch is NOT pinned here. It is
+# installed separately via the CUDA 12.8 (cu128) wheel index so we get the
+# Blackwell sm_120 build instead of a CPU-only wheel:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+track1 = [
+    "numpy",
+    "tqdm",
+    "requests",
+]
+
+# Track 2 (Unsloth QLoRA fine-tuning). NOTE: torch + unsloth + bitsandbytes are
+# NOT installed from here. They are installed by scripts/setup_wsl.sh using the
+# cu128 index and the Unsloth Blackwell path (pip install unsloth, bitsandbytes
+# cu128 wheels). Only the lighter pure-Python training deps are listed here.
+track2 = [
+    "openai>=1.0",
+    "datasets",
+    "transformers",
+    "trl",
+    "peft",
+    "accelerate",
+]
+
+# Dev / CI tooling. CPU-only; never pulls torch or unsloth.
+dev = [
+    "ruff",
+    "black",
+    "mypy",
+    "pytest",
+    "pyyaml",
+    "python-dotenv",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# A small, sensible default set: pyflakes (F), pycodestyle (E/W), isort (I),
+# pyupgrade (UP), flake8-bugbear (B).
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,48 @@
+# docker-compose for the mtlab training image.
+#
+# PREREQUISITE: the host needs the NVIDIA driver + nvidia-container-toolkit so
+# Docker can pass the GPU into the container. Without it the `devices`
+# reservation below fails to start.
+#
+# Usage (from the repo root):
+#   docker compose -f docker/docker-compose.yml build
+#   docker compose -f docker/docker-compose.yml run --rm trainer
+#   # inside the container:
+#   python scripts/check_env.py
+#
+# This image is portable to the secondary RTX 3080 box; check_env.py will WARN
+# (not fail) about the non-sm_120 compute capability there.
+
+services:
+  trainer:
+    build:
+      # Build context is the repo root so the Dockerfile can COPY pyproject/src.
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: mtlab:latest
+
+    # GPU reservation (Compose spec). Requires nvidia-container-toolkit.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # Inject OBSIDIAN_VAULT_PATH, QA_TEACHER_*, HF_TOKEN, etc.
+    env_file:
+      - ../.env
+
+    volumes:
+      # Mount the repo so code edits on the host are live in the container.
+      - ..:/workspace
+      # Persist data + checkpoints on a host path instead of the image layer.
+      # Override DATA_HOST_PATH in your shell or .env; defaults to ./.host-data.
+      - ${DATA_HOST_PATH:-../.host-data}:/workspace/.host-data
+
+    working_dir: /workspace
+
+    # Keep an interactive TTY so `docker compose run` gives a usable shell.
+    stdin_open: true
+    tty: true
