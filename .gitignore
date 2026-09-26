@@ -6,10 +6,19 @@
 # --- The vault and anything derived from it -------------------------------
 vault/
 *.vault/
-data/
+# Root-anchored: the top-level data/ holds the vault export and derived files.
+# Unanchored `data/` also matched the source packages under src/mtlab/**/data/.
+/data/
 datasets/
 data/**/*.jsonl
 *.jsonl
+
+# Data *code* packages are source and must be tracked. The artifact rules below
+# (*.jsonl above, plus *.bin, *.pkl and friends) still apply inside them.
+!src/mtlab/**/data/
+# prepare.py scripts write raw text (input.txt) next to themselves. For the
+# obsidian_char corpus that text comes from the vault, so keep it out.
+src/mtlab/**/data/**/*.txt
 
 # --- Training artifacts ----------------------------------------------------
 checkpoints/

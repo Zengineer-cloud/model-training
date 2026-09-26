@@ -41,19 +41,27 @@ def load_meta(dataset: str) -> tuple[dict[str, int], dict[int, str]]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Sample from a trained char-level GPT.")
-    p.add_argument("--out_dir", type=str, default="out/shakespeare_char",
-                   help="directory containing ckpt.pt")
+    p.add_argument(
+        "--out_dir", type=str, default="out/shakespeare_char", help="directory containing ckpt.pt"
+    )
     p.add_argument("--num_samples", type=int, default=3, help="how many completions to print")
     p.add_argument("--max_new_tokens", type=int, default=500, help="tokens to generate each")
-    p.add_argument("--temperature", type=float, default=0.8,
-                   help="<1 sharper/greedier, >1 more random")
-    p.add_argument("--top_k", type=int, default=200,
-                   help="restrict sampling to the top_k tokens (0 = disabled)")
-    p.add_argument("--prompt", type=str, default="\n",
-                   help="seed text; defaults to a single newline")
+    p.add_argument(
+        "--temperature", type=float, default=0.8, help="<1 sharper/greedier, >1 more random"
+    )
+    p.add_argument(
+        "--top_k",
+        type=int,
+        default=200,
+        help="restrict sampling to the top_k tokens (0 = disabled)",
+    )
+    p.add_argument(
+        "--prompt", type=str, default="\n", help="seed text; defaults to a single newline"
+    )
     p.add_argument("--device", type=str, default="cuda", help='"cuda" or "cpu"')
-    p.add_argument("--dtype", type=str, default="bfloat16",
-                   help='"bfloat16", "float16", or "float32"')
+    p.add_argument(
+        "--dtype", type=str, default="bfloat16", help='"bfloat16", "float16", or "float32"'
+    )
     p.add_argument("--seed", type=int, default=1337)
     args = p.parse_args()
 
