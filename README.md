@@ -102,4 +102,7 @@ model-training/
 
 ## License
 
-[MIT](LICENSE) © 2026 cleverfakealias
+[MIT](LICENSE) © 2026 Ben Hickman
+
+Track 1 adapts code from Andrej Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT),
+which is also MIT licensed. Its copyright notice is kept in [NOTICE](NOTICE).
