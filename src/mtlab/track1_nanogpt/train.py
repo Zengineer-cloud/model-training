@@ -132,9 +132,7 @@ def get_batch(
     data = np.memmap(bin_path, dtype=np.uint16, mode="r")
     # Random starting offsets for B independent windows of length block_size.
     ix = torch.randint(len(data) - cfg.block_size, (cfg.batch_size,))
-    x = torch.stack(
-        [torch.from_numpy(data[i : i + cfg.block_size].astype(np.int64)) for i in ix]
-    )
+    x = torch.stack([torch.from_numpy(data[i : i + cfg.block_size].astype(np.int64)) for i in ix])
     # Targets are the inputs shifted by one position.
     y = torch.stack(
         [torch.from_numpy(data[i + 1 : i + 1 + cfg.block_size].astype(np.int64)) for i in ix]

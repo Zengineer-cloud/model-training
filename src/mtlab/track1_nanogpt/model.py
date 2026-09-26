@@ -282,9 +282,9 @@ class GPT(nn.Module):
         """
         device = idx.device
         b, t = idx.size()
-        assert t <= self.config.block_size, (
-            f"sequence length {t} exceeds block_size {self.config.block_size}"
-        )
+        assert (
+            t <= self.config.block_size
+        ), f"sequence length {t} exceeds block_size {self.config.block_size}"
 
         # Positions 0..t-1, used to look up positional embeddings.
         pos = torch.arange(0, t, dtype=torch.long, device=device)  # (T,)
@@ -347,9 +347,7 @@ class GPT(nn.Module):
             f"non-decayed: {len(nodecay_params)} tensors, {num_nodecay:,}"
         )
         # ``fused=True`` is a faster CUDA AdamW kernel; harmless to request.
-        optimizer = torch.optim.AdamW(
-            optim_groups, lr=learning_rate, betas=betas, fused=True
-        )
+        optimizer = torch.optim.AdamW(optim_groups, lr=learning_rate, betas=betas, fused=True)
         return optimizer
 
     @torch.no_grad()
@@ -376,9 +374,7 @@ class GPT(nn.Module):
             # If the running sequence is longer than block_size, crop to the last
             # block_size tokens -- the model only has positions for that many.
             idx_cond = (
-                idx
-                if idx.size(1) <= self.config.block_size
-                else idx[:, -self.config.block_size :]
+                idx if idx.size(1) <= self.config.block_size else idx[:, -self.config.block_size :]
             )
             # Forward; logits is (B, 1, vocab_size) since targets is None.
             logits, _ = self(idx_cond)

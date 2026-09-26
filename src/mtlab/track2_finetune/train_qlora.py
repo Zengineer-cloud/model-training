@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import argparse
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from mtlab.common.config import Config, load_config
 
@@ -190,17 +190,23 @@ def params_from_config(config: Config) -> SFTHyperParams:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="QLoRA SFT a small instruct model on your Q&A data.")
+    parser = argparse.ArgumentParser(
+        description="QLoRA SFT a small instruct model on your Q&A data."
+    )
     parser.add_argument("--config", default=None, help="Path to config YAML.")
     parser.add_argument("--dataset", default=None, help=f"SFT JSONL (default: {DEFAULT_DATASET}).")
     parser.add_argument("--base-model", default=None, help="Override base model id.")
-    parser.add_argument("--max-seq-length", type=int, default=None, help="Override max sequence length.")
+    parser.add_argument(
+        "--max-seq-length", type=int, default=None, help="Override max sequence length."
+    )
     parser.add_argument("--r", type=int, default=None, help="LoRA rank (default 16).")
     parser.add_argument("--alpha", type=int, default=None, help="LoRA alpha (default 16).")
     parser.add_argument("--lr", type=float, default=None, help="Learning rate (default 2e-4).")
     parser.add_argument("--batch-size", type=int, default=None, help="Per-device train batch size.")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation steps.")
-    parser.add_argument("--max-steps", type=int, default=None, help="Max training steps (-1 to disable).")
+    parser.add_argument(
+        "--max-steps", type=int, default=None, help="Max training steps (-1 to disable)."
+    )
     parser.add_argument("--epochs", type=float, default=None, help="Number of training epochs.")
     parser.add_argument("--output-dir", default=None, help="Where to save adapters.")
     return parser.parse_args(argv)
