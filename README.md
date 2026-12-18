@@ -84,7 +84,7 @@ model-training/
 ├── docs/                       # ENVIRONMENT, TRACK1, TRACK2, DATA
 ├── src/mtlab/
 │   ├── common/                 # config.py, obsidian.py (shared by both tracks)
-│   ├── track1_nanogpt/         # model.py, train.py, sample.py, config/, data/
+│   ├── track1_nanogpt/         # model.py, train.py + its helpers, sample.py, config/, data/
 │   └── track2_finetune/        # train_qlora.py, train_cpt.py, export_gguf.py, data/
 └── tests/                      # pytest (CPU-only, no torch)
 ```

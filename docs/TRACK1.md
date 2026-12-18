@@ -137,7 +137,12 @@ up early.
 | file | role |
 |------|------|
 | `model.py` | `GPTConfig`, `GPT`, attention/MLP/block modules, `generate` |
-| `train.py` | `TrainConfig`, the training loop, cosine LR schedule, checkpointing |
+| `train.py` | the training loop; start reading here |
+| `settings.py` | `TrainConfig`, config modules, CLI flags |
+| `batching.py` | load the dataset, sample random batches |
+| `schedule.py` | learning rate per step: warmup, then cosine decay |
+| `evaluation.py` | estimate train and val loss |
+| `checkpoint.py` | save the best model to `ckpt.pt` |
 | `sample.py` | load a checkpoint and generate text |
 | `config/shakespeare_char.py` | the canonical ~3-minute run |
 | `config/obsidian_char.py` | train on your own notes |

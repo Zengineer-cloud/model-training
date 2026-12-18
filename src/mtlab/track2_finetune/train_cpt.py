@@ -48,7 +48,7 @@ CPT_TARGET_MODULES = [
     "up_proj",
     "down_proj",
     "embed_tokens",  # input embeddings -- learn new token associations
-    "lm_head",       # output head -- learn to emit them
+    "lm_head",  # output head -- learn to emit them
 ]
 
 _UNSLOTH_MISSING_MSG = (
@@ -186,21 +186,29 @@ def params_from_config(config: Config) -> CPTHyperParams:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Continued pretraining on your raw Obsidian notes.")
+    parser = argparse.ArgumentParser(
+        description="Continued pretraining on your raw Obsidian notes."
+    )
     parser.add_argument("--config", default=None, help="Path to config YAML.")
     parser.add_argument("--dataset", default=None, help=f"CPT JSONL (default: {DEFAULT_DATASET}).")
     parser.add_argument("--base-model", default=None, help="Override base model id.")
-    parser.add_argument("--max-seq-length", type=int, default=None, help="Override max sequence length.")
+    parser.add_argument(
+        "--max-seq-length", type=int, default=None, help="Override max sequence length."
+    )
     parser.add_argument("--r", type=int, default=None, help="LoRA rank (default 16).")
     parser.add_argument("--alpha", type=int, default=None, help="LoRA alpha (default 16).")
     parser.add_argument("--lr", type=float, default=None, help="LoRA learning rate (default 5e-5).")
     parser.add_argument(
-        "--embedding-lr", type=float, default=None,
+        "--embedding-lr",
+        type=float,
+        default=None,
         help="Embedding learning rate (default 5e-6).",
     )
     parser.add_argument("--batch-size", type=int, default=None, help="Per-device train batch size.")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation steps.")
-    parser.add_argument("--max-steps", type=int, default=None, help="Max training steps (-1 to disable).")
+    parser.add_argument(
+        "--max-steps", type=int, default=None, help="Max training steps (-1 to disable)."
+    )
     parser.add_argument("--epochs", type=float, default=None, help="Number of training epochs.")
     parser.add_argument("--output-dir", default=None, help="Where to save adapters.")
     return parser.parse_args(argv)
