@@ -30,7 +30,10 @@ and fine-tune them."
 | **Precision** | bf16 supported |
 | **Primary env** | WSL2 Ubuntu 24.04, Python 3.12 venv |
 | **PyTorch** | stable ≥ 2.7 via the **cu128** wheel index (Blackwell sm_120) |
-| **Portability** | a Dockerfile is provided for a secondary RTX 3080 box |
+| **Portability** | a Dockerfile is provided for a secondary RTX 3080 box, plus Colab notebooks for Track 1 & Track 2 |
+
+[![Open Track 1 In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zengineer-cloud/model-training/blob/refactor/track1-split-train/notebooks/track1_nanogpt_colab.ipynb)
+[![Open Track 2 In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zengineer-cloud/model-training/blob/refactor/track1-split-train/notebooks/track2_qlora_colab.ipynb)
 
 > Native Windows Python is 3.14 and is **not** a target — run everything inside
 > WSL2.

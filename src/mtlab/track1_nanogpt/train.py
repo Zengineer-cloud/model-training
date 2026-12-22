@@ -34,6 +34,7 @@ import torch
 from mtlab.track1_nanogpt.batching import dataset_dir, get_batch, load_vocab_size
 from mtlab.track1_nanogpt.checkpoint import save_checkpoint
 from mtlab.track1_nanogpt.evaluation import estimate_loss
+from mtlab.track1_nanogpt.metrics import EvalMetrics, MetricsLogger, gpu_memory_mb
 from mtlab.track1_nanogpt.model import GPT, GPTConfig
 from mtlab.track1_nanogpt.schedule import get_lr
 from mtlab.track1_nanogpt.settings import TrainConfig, load_config
@@ -42,39 +43,108 @@ from mtlab.track1_nanogpt.settings import TrainConfig, load_config
 def train(cfg: TrainConfig) -> None:
     """Train a GPT from scratch and keep the checkpoint with the best val loss."""
     setup_torch(cfg)
+    if "cuda" in cfg.device and torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
     ctx = autocast_context(cfg)
     gptconf = build_model_config(cfg)
     model, optimizer = build_model(cfg, gptconf)
     os.makedirs(cfg.out_dir, exist_ok=True)
+    logger = MetricsLogger(cfg.out_dir)
 
     print(
         f"starting training: max_iters={cfg.max_iters} batch_size={cfg.batch_size} "
         f"block_size={cfg.block_size} device={cfg.device} dtype={cfg.dtype}"
     )
     best_val_loss = float("inf")
+    best_val_step = 0
     t0 = time.time()
-    for it in range(cfg.max_iters + 1):
-        lr = get_lr(it, cfg)
-        set_lr(optimizer, lr)
+    interval_t0: float | None = None
+    interval_steps = 0
+    total_train_s = 0.0
+    tokens_per_step = cfg.batch_size * cfg.block_size
+    use_cuda = "cuda" in cfg.device and torch.cuda.is_available()
 
-        if it % cfg.eval_interval == 0:
-            losses = estimate_loss(model, cfg, ctx)
-            print(
-                f"step {it:5d} | train loss {losses['train']:.4f} | "
-                f"val loss {losses['val']:.4f} | lr {lr:.2e} | {time.time() - t0:.1f}s elapsed"
-            )
-            # Save whenever validation loss improves -- this is our "best" model.
-            if losses["val"] < best_val_loss:
-                best_val_loss = losses["val"]
-                path = save_checkpoint(model, optimizer, gptconf, cfg, it, best_val_loss)
-                print(f"  saved checkpoint -> {path} (best val {best_val_loss:.4f})")
+    try:
+        for it in range(cfg.max_iters + 1):
+            lr = get_lr(it, cfg)
+            set_lr(optimizer, lr)
 
-        if it == cfg.max_iters:
-            break  # the final eval above already ran; nothing more to train
+            if it % cfg.eval_interval == 0:
+                ms_per_step: float | None = None
+                tok_per_sec: float | None = None
+                if interval_steps > 0 and interval_t0 is not None:
+                    if use_cuda:
+                        torch.cuda.synchronize()
+                    interval_train_s = time.perf_counter() - interval_t0
+                    total_train_s += interval_train_s
+                    if interval_train_s > 0:
+                        ms_per_step = round((interval_train_s / interval_steps) * 1000, 2)
+                        tok_per_sec = round(
+                            (interval_steps * tokens_per_step) / interval_train_s, 1
+                        )
+                losses = estimate_loss(model, cfg, ctx)
+                elapsed_s = time.time() - t0
+                mem_alloc, mem_peak = gpu_memory_mb(cfg.device)
+                perf_bits = []
+                if tok_per_sec is not None and ms_per_step is not None:
+                    perf_bits.append(f"{tok_per_sec:,.0f} tok/s ({ms_per_step:.1f}ms/step)")
+                if mem_peak is not None:
+                    perf_bits.append(f"peak {mem_peak:,.0f}MB")
+                perf_suffix = f" | {' | '.join(perf_bits)}" if perf_bits else ""
+                print(
+                    f"step {it:5d} | train loss {losses['train']:.4f} | "
+                    f"val loss {losses['val']:.4f} | lr {lr:.2e} | "
+                    f"{elapsed_s:.1f}s elapsed{perf_suffix}"
+                )
+                logger.log_eval(
+                    EvalMetrics(
+                        step=it,
+                        train_loss=round(losses["train"], 6),
+                        val_loss=round(losses["val"], 6),
+                        lr=lr,
+                        elapsed_s=round(elapsed_s, 2),
+                        ms_per_step=ms_per_step,
+                        tokens_per_sec=tok_per_sec,
+                        gpu_mem_allocated_mb=mem_alloc,
+                        gpu_mem_peak_mb=mem_peak,
+                    )
+                )
+                interval_t0 = None
+                interval_steps = 0
 
-        train_step(model, optimizer, cfg, ctx)
+                # Save whenever validation loss improves -- this is our "best" model.
+                if losses["val"] < best_val_loss:
+                    best_val_loss = losses["val"]
+                    best_val_step = it
+                    path = save_checkpoint(model, optimizer, gptconf, cfg, it, best_val_loss)
+                    print(f"  saved checkpoint -> {path} (best val {best_val_loss:.4f})")
 
-    print(f"training done. best val loss {best_val_loss:.4f}. checkpoint in {cfg.out_dir}/ckpt.pt")
+            if it == cfg.max_iters:
+                break  # the final eval above already ran; nothing more to train
+
+            if interval_t0 is None:
+                if use_cuda:
+                    torch.cuda.synchronize()
+                interval_t0 = time.perf_counter()
+            train_step(model, optimizer, cfg, ctx)
+            interval_steps += 1
+
+        summary_path = logger.write_summary(
+            cfg=cfg,
+            gptconf=gptconf,
+            model=model,
+            wall_time_s=time.time() - t0,
+            train_time_s=total_train_s,
+            best_val_loss=best_val_loss,
+            best_val_step=best_val_step,
+        )
+    finally:
+        logger.close()
+
+    print(
+        f"training done. best val loss {best_val_loss:.4f} (step {best_val_step}). "
+        f"checkpoint in {cfg.out_dir}/ckpt.pt | metrics in {summary_path}"
+    )
 
 
 def train_step(
@@ -114,15 +184,20 @@ def autocast_context(cfg: TrainConfig) -> AbstractContextManager:
     """Return the mixed-precision context that wraps each forward pass.
 
     bf16 has a wide exponent range so we don't need a GradScaler (unlike fp16).
-    On CPU we just run in fp32 via a null context.
+    On CPU (or GPUs without native bf16 support, such as a Colab T4) we fall
+    back to fp32.
     """
+    if "cuda" not in cfg.device:
+        return nullcontext()
+    dtype_name = cfg.dtype
+    if dtype_name == "bfloat16" and not torch.cuda.is_bf16_supported():
+        print("bfloat16 is not supported on this GPU; falling back to float32")
+        dtype_name = "float32"
     ptdtype = {
         "float32": torch.float32,
         "bfloat16": torch.bfloat16,
         "float16": torch.float16,
-    }[cfg.dtype]
-    if "cuda" not in cfg.device:
-        return nullcontext()
+    }[dtype_name]
     return torch.amp.autocast(device_type="cuda", dtype=ptdtype)
 
 

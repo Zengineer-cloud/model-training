@@ -355,8 +355,9 @@ class GPT(nn.Module):
             f"decayed params: {len(decay_params)} tensors, {num_decay:,} | "
             f"non-decayed: {len(nodecay_params)} tensors, {num_nodecay:,}"
         )
-        # ``fused=True`` is a faster CUDA AdamW kernel; harmless to request.
-        optimizer = torch.optim.AdamW(optim_groups, lr=learning_rate, betas=betas, fused=True)
+        # ``fused=True`` is a faster CUDA AdamW kernel; only enable on CUDA tensors.
+        use_fused = any(p.is_cuda for p in decay_params)
+        optimizer = torch.optim.AdamW(optim_groups, lr=learning_rate, betas=betas, fused=use_fused)
         return optimizer
 
     @torch.no_grad()

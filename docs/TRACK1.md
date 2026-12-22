@@ -86,6 +86,22 @@ python -m mtlab.track1_nanogpt.sample --out_dir out/obsidian_char --prompt "## "
 > **Privacy:** the vault, the cleaned `input.txt`, and all `*.bin` / `meta.pkl`
 > artifacts are git-ignored. Only code ships. See `docs/DATA.md`.
 
+### 3. Running on Google Colab
+
+A ready-to-run notebook lives at
+[`notebooks/track1_nanogpt_colab.ipynb`](../notebooks/track1_nanogpt_colab.ipynb):
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zengineer-cloud/model-training/blob/refactor/track1-split-train/notebooks/track1_nanogpt_colab.ipynb)
+
+- **GPU selection:** choose **L4** (best speed per compute unit, native `bf16`)
+  or **A100** under **Runtime → Change runtime type**. Free **T4** works too
+  (`train.py` and `sample.py` automatically fall back to `float32` if `bf16` is
+  unsupported).
+- **Private repo access:** store a fine-grained read-only GitHub PAT in Colab
+  **Secrets** as `GITHUB_TOKEN` (and toggle notebook access on).
+- **Checkpoints:** leave `SAVE_TO_DRIVE = True` so `ckpt.pt` persists to Google
+  Drive across runtime disconnects.
+
 ## CLI overrides
 
 `--config` sets the baseline; any explicit flag overrides it. Precedence is

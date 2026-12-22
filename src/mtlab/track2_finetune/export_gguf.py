@@ -23,7 +23,7 @@ from __future__ import annotations
 import argparse
 import os
 
-VALID_QUANTS = ("q4_k_m", "q8_0", "f16")
+VALID_QUANTS = ("q4_k_m", "q5_k_m", "q6_k", "q8_0", "f16")
 DEFAULT_OUT = "out/gguf"
 
 _UNSLOTH_MISSING_MSG = (

@@ -67,11 +67,15 @@ def main() -> None:
 
     torch.manual_seed(args.seed)
     device_type = "cuda" if "cuda" in args.device else "cpu"
+    dtype_name = args.dtype
+    if device_type == "cuda" and dtype_name == "bfloat16" and not torch.cuda.is_bf16_supported():
+        print("bfloat16 is not supported on this GPU; falling back to float32")
+        dtype_name = "float32"
     ptdtype = {
         "float32": torch.float32,
         "bfloat16": torch.bfloat16,
         "float16": torch.float16,
-    }[args.dtype]
+    }[dtype_name]
     ctx = (
         nullcontext()
         if device_type == "cpu"

@@ -17,6 +17,12 @@ You can do either or both (CPT first, then SFT on the CPT checkpoint is a common
 > Prereq: a working GPU environment (see [ENVIRONMENT.md](./ENVIRONMENT.md)).
 > Install with `bash scripts/setup_wsl.sh`. The library code imports without the
 > ML stack, but training/export needs it.
+>
+> **Google Colab:** A ready-to-run notebook with live TensorBoard, performance
+> metrics dashboards, and optional GGUF export lives at
+> [`notebooks/track2_qlora_colab.ipynb`](../notebooks/track2_qlora_colab.ipynb):
+>
+> [![Open Track 2 In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Zengineer-cloud/model-training/blob/refactor/track1-split-train/notebooks/track2_qlora_colab.ipynb)
 
 ---
 
