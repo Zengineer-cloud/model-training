@@ -32,9 +32,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import time
 from dataclasses import dataclass
 
 from mtlab.common.config import Config, load_config
+from mtlab.track2_finetune.metrics import save_track2_metrics
 
 DEFAULT_DATASET = "data/track2/cpt.jsonl"
 # CPT targets the attention/MLP projections PLUS the embedding + output head so
@@ -48,7 +50,7 @@ CPT_TARGET_MODULES = [
     "up_proj",
     "down_proj",
     "embed_tokens",  # input embeddings -- learn new token associations
-    "lm_head",       # output head -- learn to emit them
+    "lm_head",  # output head -- learn to emit them
 ]
 
 _UNSLOTH_MISSING_MSG = (
@@ -85,6 +87,9 @@ class CPTHyperParams:
     dataset_path: str = DEFAULT_DATASET
     logging_steps: int = 1
     save_steps: int = 120
+    eval_split: float = 0.0
+    eval_steps: int = 20
+    report_to: str = "none"
 
 
 def train(params: CPTHyperParams) -> str:
@@ -106,11 +111,16 @@ def train(params: CPTHyperParams) -> str:
             FastLanguageModel,
             UnslothTrainer,
             UnslothTrainingArguments,
+            is_bfloat16_supported,
         )
     except ImportError as exc:
         raise RuntimeError(_UNSLOTH_MISSING_MSG) from exc
 
+    import torch
     from datasets import load_dataset
+
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
 
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=params.base_model,
@@ -139,6 +149,18 @@ def train(params: CPTHyperParams) -> str:
     dataset = load_dataset("json", data_files=params.dataset_path, split="train")
     dataset = dataset.map(_append_eos, batched=True)
 
+    eval_dataset = None
+    if 0.0 < params.eval_split < 1.0 and len(dataset) >= 10:
+        split = dataset.train_test_split(test_size=params.eval_split, seed=params.seed)
+        train_dataset, eval_dataset = split["train"], split["test"]
+    else:
+        train_dataset = dataset
+
+    use_bf16 = bool(is_bfloat16_supported())
+    eval_kwargs: dict[str, object] = {}
+    if eval_dataset is not None:
+        eval_kwargs = {"eval_strategy": "steps", "eval_steps": params.eval_steps}
+
     # UnslothTrainingArguments exposes embedding_learning_rate -- the key CPT knob.
     training_args = UnslothTrainingArguments(
         per_device_train_batch_size=params.per_device_train_batch_size,
@@ -148,31 +170,48 @@ def train(params: CPTHyperParams) -> str:
         num_train_epochs=params.num_train_epochs,
         learning_rate=params.learning_rate,
         embedding_learning_rate=params.embedding_learning_rate,
-        bf16=True,  # Blackwell native bf16
+        bf16=use_bf16,
+        fp16=not use_bf16,
         optim="adamw_8bit",
         weight_decay=params.weight_decay,
         lr_scheduler_type="cosine",
         seed=params.seed,
         logging_steps=params.logging_steps,
+        logging_dir=os.path.join(params.output_dir, "tb"),
         save_steps=params.save_steps,
         output_dir=params.output_dir,
-        report_to="none",
+        report_to=params.report_to,
+        **eval_kwargs,
     )
 
     trainer = UnslothTrainer(
         model=model,
         tokenizer=tokenizer,
-        train_dataset=dataset,
+        train_dataset=train_dataset,
+        eval_dataset=eval_dataset,
         dataset_text_field="text",
         max_seq_length=params.max_seq_length,
         args=training_args,
     )
 
-    trainer.train()
+    t0 = time.time()
+    train_result = trainer.train()
+    wall_time_s = time.time() - t0
 
     os.makedirs(params.output_dir, exist_ok=True)
     model.save_pretrained(params.output_dir)
     tokenizer.save_pretrained(params.output_dir)
+    save_track2_metrics(
+        mode="cpt",
+        base_model=params.base_model,
+        output_dir=params.output_dir,
+        model=model,
+        trainer=trainer,
+        train_result=train_result,
+        wall_time_s=wall_time_s,
+        num_train_examples=len(train_dataset),
+        num_eval_examples=len(eval_dataset) if eval_dataset is not None else 0,
+    )
     print(f"Saved LoRA adapters -> {params.output_dir}")
     return params.output_dir
 
@@ -186,23 +225,46 @@ def params_from_config(config: Config) -> CPTHyperParams:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Continued pretraining on your raw Obsidian notes.")
+    parser = argparse.ArgumentParser(
+        description="Continued pretraining on your raw Obsidian notes."
+    )
     parser.add_argument("--config", default=None, help="Path to config YAML.")
     parser.add_argument("--dataset", default=None, help=f"CPT JSONL (default: {DEFAULT_DATASET}).")
     parser.add_argument("--base-model", default=None, help="Override base model id.")
-    parser.add_argument("--max-seq-length", type=int, default=None, help="Override max sequence length.")
+    parser.add_argument(
+        "--max-seq-length", type=int, default=None, help="Override max sequence length."
+    )
     parser.add_argument("--r", type=int, default=None, help="LoRA rank (default 16).")
     parser.add_argument("--alpha", type=int, default=None, help="LoRA alpha (default 16).")
     parser.add_argument("--lr", type=float, default=None, help="LoRA learning rate (default 5e-5).")
     parser.add_argument(
-        "--embedding-lr", type=float, default=None,
+        "--embedding-lr",
+        type=float,
+        default=None,
         help="Embedding learning rate (default 5e-6).",
     )
     parser.add_argument("--batch-size", type=int, default=None, help="Per-device train batch size.")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation steps.")
-    parser.add_argument("--max-steps", type=int, default=None, help="Max training steps (-1 to disable).")
+    parser.add_argument(
+        "--max-steps", type=int, default=None, help="Max training steps (-1 to disable)."
+    )
     parser.add_argument("--epochs", type=float, default=None, help="Number of training epochs.")
     parser.add_argument("--output-dir", default=None, help="Where to save adapters.")
+    parser.add_argument(
+        "--eval-split",
+        type=float,
+        default=None,
+        help="Fraction of examples held out for eval loss (e.g. 0.1).",
+    )
+    parser.add_argument(
+        "--eval-steps", type=int, default=None, help="Run eval every N steps (default 20)."
+    )
+    parser.add_argument(
+        "--report-to",
+        default=None,
+        choices=("none", "tensorboard", "wandb"),
+        help="Metrics backend (default: none; pass tensorboard on Colab).",
+    )
     return parser.parse_args(argv)
 
 
@@ -236,6 +298,12 @@ def main(argv: list[str] | None = None) -> int:
         params.num_train_epochs = args.epochs
     if args.output_dir is not None:
         params.output_dir = args.output_dir
+    if args.eval_split is not None:
+        params.eval_split = args.eval_split
+    if args.eval_steps is not None:
+        params.eval_steps = args.eval_steps
+    if args.report_to is not None:
+        params.report_to = args.report_to
 
     try:
         train(params)

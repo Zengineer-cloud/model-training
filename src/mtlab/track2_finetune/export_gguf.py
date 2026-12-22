@@ -14,7 +14,8 @@ Heavy imports are deferred so this module imports without a GPU stack installed.
 Usage::
 
     python -m mtlab.track2_finetune.export_gguf --adapter checkpoints/track2/qlora-sft
-    python -m mtlab.track2_finetune.export_gguf --adapter checkpoints/track2/cpt --quant q8_0 --out out/gguf
+    python -m mtlab.track2_finetune.export_gguf --adapter checkpoints/track2/cpt \\
+        --quant q8_0 --out out/gguf
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from __future__ import annotations
 import argparse
 import os
 
-VALID_QUANTS = ("q4_k_m", "q8_0", "f16")
+VALID_QUANTS = ("q4_k_m", "q5_k_m", "q6_k", "q8_0", "f16")
 DEFAULT_OUT = "out/gguf"
 
 _UNSLOTH_MISSING_MSG = (
@@ -105,12 +106,15 @@ def _print_lmstudio_hint(out_dir: str) -> None:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export a trained LoRA adapter to GGUF.")
     parser.add_argument(
-        "--adapter", required=True,
+        "--adapter",
+        required=True,
         help="Adapter directory (e.g. checkpoints/track2/qlora-sft).",
     )
     parser.add_argument("--out", default=DEFAULT_OUT, help=f"Output dir (default: {DEFAULT_OUT}).")
     parser.add_argument(
-        "--quant", default="q4_k_m", choices=VALID_QUANTS,
+        "--quant",
+        default="q4_k_m",
+        choices=VALID_QUANTS,
         help="Quantization method (default: q4_k_m).",
     )
     parser.add_argument("--max-seq-length", type=int, default=2048, help="Reload sequence length.")

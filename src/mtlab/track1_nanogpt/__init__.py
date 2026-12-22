@@ -6,7 +6,7 @@ line-for-line onto the code here. The goal is *understanding the mechanics*
 of a decoder-only transformer, not raw performance:
 
     model.py    -- the GPT itself (attention, MLP, blocks, generate)
-    train.py    -- a single-file training loop with a cosine LR schedule
+    train.py    -- the training loop; start here, it names the modules it uses
     sample.py   -- load a checkpoint and generate text
     config/     -- per-dataset hyperparameter overrides
     data/       -- dataset preparation scripts (download/clean -> *.bin)

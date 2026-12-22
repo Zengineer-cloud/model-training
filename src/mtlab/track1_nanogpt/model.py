@@ -189,6 +189,23 @@ class Block(nn.Module):
         return x
 
 
+class Trunk(nn.Module):
+    """The layers between the token ids and ``lm_head``.
+
+    nanoGPT groups these in an ``nn.ModuleDict``. A small class gives the same
+    state-dict names (``transformer.wte.weight``, ...) and lets a type checker
+    know what each layer is.
+    """
+
+    def __init__(self, config: GPTConfig) -> None:
+        super().__init__()
+        self.wte = nn.Embedding(config.vocab_size, config.n_embd)  # token embeddings
+        self.wpe = nn.Embedding(config.block_size, config.n_embd)  # position embeddings
+        self.drop = nn.Dropout(config.dropout)
+        self.h = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
+        self.ln_f = LayerNorm(config.n_embd, bias=config.bias)  # final layer norm
+
+
 class GPT(nn.Module):
     """The full GPT language model.
 
@@ -208,16 +225,8 @@ class GPT(nn.Module):
         assert config.block_size is not None
         self.config = config
 
-        # The trunk of the model, grouped in a ModuleDict for readable state dicts.
-        self.transformer = nn.ModuleDict(
-            dict(
-                wte=nn.Embedding(config.vocab_size, config.n_embd),  # token embeddings
-                wpe=nn.Embedding(config.block_size, config.n_embd),  # position embeddings
-                drop=nn.Dropout(config.dropout),
-                h=nn.ModuleList([Block(config) for _ in range(config.n_layer)]),
-                ln_f=LayerNorm(config.n_embd, bias=config.bias),  # final layer norm
-            )
-        )
+        # The trunk of the model, grouped in one module for readable state dicts.
+        self.transformer = Trunk(config)
         # Maps the residual stream back to a score per vocabulary token.
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
 
@@ -282,9 +291,9 @@ class GPT(nn.Module):
         """
         device = idx.device
         b, t = idx.size()
-        assert t <= self.config.block_size, (
-            f"sequence length {t} exceeds block_size {self.config.block_size}"
-        )
+        assert (
+            t <= self.config.block_size
+        ), f"sequence length {t} exceeds block_size {self.config.block_size}"
 
         # Positions 0..t-1, used to look up positional embeddings.
         pos = torch.arange(0, t, dtype=torch.long, device=device)  # (T,)
@@ -346,10 +355,9 @@ class GPT(nn.Module):
             f"decayed params: {len(decay_params)} tensors, {num_decay:,} | "
             f"non-decayed: {len(nodecay_params)} tensors, {num_nodecay:,}"
         )
-        # ``fused=True`` is a faster CUDA AdamW kernel; harmless to request.
-        optimizer = torch.optim.AdamW(
-            optim_groups, lr=learning_rate, betas=betas, fused=True
-        )
+        # ``fused=True`` is a faster CUDA AdamW kernel; only enable on CUDA tensors.
+        use_fused = any(p.is_cuda for p in decay_params)
+        optimizer = torch.optim.AdamW(optim_groups, lr=learning_rate, betas=betas, fused=use_fused)
         return optimizer
 
     @torch.no_grad()
@@ -376,9 +384,7 @@ class GPT(nn.Module):
             # If the running sequence is longer than block_size, crop to the last
             # block_size tokens -- the model only has positions for that many.
             idx_cond = (
-                idx
-                if idx.size(1) <= self.config.block_size
-                else idx[:, -self.config.block_size :]
+                idx if idx.size(1) <= self.config.block_size else idx[:, -self.config.block_size :]
             )
             # Forward; logits is (B, 1, vocab_size) since targets is None.
             logits, _ = self(idx_cond)
